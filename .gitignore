@@ -1,0 +1,5 @@
+# Only deploy web + models for GitHub Pages
+stl/
+pptx/
+references/
+.claude/

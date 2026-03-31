@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大腸癌手術衛教 3D 互動教學</title>
+<style>
+  :root {
+    --primary: #1565C0;
+    --primary-light: #E3F2FD;
+    --primary-dark: #0D47A1;
+    --bg: #F5F7FA;
+    --sidebar-width: 380px;
+    --legend-height: 60px;
+    --header-height: 56px;
+    --text: #263238;
+    --text-secondary: #546E7A;
+    --border: #CFD8DC;
+    --card-bg: #FFFFFF;
+    --resection: #E53935;
+    --shadow: 0 2px 8px rgba(0,0,0,0.10);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+    height: 100vh;
+  }
+  /* Header */
+  #header {
+    height: var(--header-height);
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #fff;
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    z-index: 100;
+    position: relative;
+  }
+  #header h1 { font-size: 20px; font-weight: 600; letter-spacing: 1px; }
+  #header .subtitle { font-size: 13px; opacity: 0.85; margin-left: 16px; }
+  /* Layout */
+  #app {
+    display: flex;
+    height: calc(100vh - var(--header-height));
+  }
+  /* Sidebar */
+  #sidebar {
+    width: var(--sidebar-width);
+    min-width: var(--sidebar-width);
+    background: var(--card-bg);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #sidebar h2 {
+    font-size: 15px;
+    font-weight: 600;
+    padding: 14px 16px 8px;
+    color: var(--primary-dark);
+    border-bottom: 1px solid var(--border);
+  }
+  .surgery-list {
+    padding: 8px;
+    flex-shrink: 0;
+  }
+  .surgery-btn {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 10px 14px;
+    margin-bottom: 4px;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background: var(--primary-light);
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s;
+    line-height: 1.4;
+  }
+  .surgery-btn:hover { background: #BBDEFB; }
+  .surgery-btn.active {
+    border-color: var(--primary);
+    background: #BBDEFB;
+    font-weight: 600;
+  }
+  .surgery-btn .en { font-size: 11px; color: var(--text-secondary); }
+  /* Description panel */
+  #desc-panel {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px;
+    font-size: 13px;
+    line-height: 1.7;
+    border-top: 1px solid var(--border);
+  }
+  #desc-panel h3 {
+    font-size: 16px;
+    color: var(--primary-dark);
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--primary);
+  }
+  .desc-section { margin-bottom: 10px; }
+  .desc-section .label {
+    font-weight: 600;
+    color: var(--primary);
+    display: inline;
+  }
+  .desc-section .value { display: inline; }
+  .complications { color: #BF360C; }
+  .notes { color: #1B5E20; }
+  /* 3D viewer */
+  #viewer-container {
+    flex: 1;
+    position: relative;
+    background: linear-gradient(180deg, #E8EAF6 0%, #F5F7FA 100%);
+  }
+  #viewer-container canvas { display: block; }
+  /* Loading overlay */
+  #loading {
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0.92);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    transition: opacity 0.4s;
+  }
+  #loading.hidden { opacity: 0; pointer-events: none; }
+  .spinner {
+    width: 48px; height: 48px;
+    border: 4px solid var(--border);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loading p { margin-top: 14px; color: var(--text-secondary); font-size: 14px; }
+  #load-progress { font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+  /* Legend bar */
+  #legend {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 16px;
+    background: rgba(255,255,255,0.92);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 20px;
+    font-size: 12px;
+    box-shadow: var(--shadow);
+    z-index: 10;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legend-swatch {
+    width: 16px; height: 16px; border-radius: 3px;
+    border: 1px solid rgba(0,0,0,0.15);
+  }
+  /* Controls hint */
+  #controls-hint {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    background: rgba(255,255,255,0.88);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 11px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    box-shadow: var(--shadow);
+    z-index: 10;
+  }
+  /* Anastomosis marker */
+  .anastomosis-label {
+    color: #00897B;
+    font-weight: 600;
+  }
+  /* Responsive */
+  @media (max-width: 900px) {
+    #app { flex-direction: column; }
+    #sidebar {
+      width: 100%;
+      min-width: unset;
+      max-height: 40vh;
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+    }
+    #viewer-container { min-height: 50vh; }
+    #legend { font-size: 10px; padding: 6px 12px; gap: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <h1>大腸癌手術衛教 3D 互動教學</h1>
+  <span class="subtitle">Colorectal Cancer Surgery Education</span>
+</div>
+
+<div id="app">
+  <div id="sidebar">
+    <h2>手術方式選擇</h2>
+    <div class="surgery-list" id="surgery-list"></div>
+    <div id="desc-panel">
+      <p style="color:var(--text-secondary); text-align:center; padding-top:40px;">
+        請從上方選擇一種手術方式<br>以檢視 3D 解剖模型與手術說明
+      </p>
+    </div>
+  </div>
+
+  <div id="viewer-container">
+    <div id="loading">
+      <div class="spinner"></div>
+      <p>載入 3D 模型中...</p>
+      <div id="load-progress"></div>
+    </div>
+    <div id="controls-hint">
+      滑鼠左鍵：旋轉<br>
+      滑鼠右鍵：平移<br>
+      滾輪：縮放
+    </div>
+    <div id="legend">
+      <div class="legend-item"><div class="legend-swatch" style="background:#F5CBA7;"></div>結腸</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:#E8B094;"></div>直腸</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:rgba(229,57,53,0.55);border-color:#E53935;"></div>切除範圍</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:#CC0000;"></div>動脈</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:#1565C0;"></div>靜脈</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:rgba(176,190,197,0.35);border-color:#90A4AE;"></div>骨骼</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:#66BB6A;border-color:#43A047;"></div>闌尾</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:#00897B;"></div>吻合處</div>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ============================================================
+// Surgery data
+// ============================================================
+const SURGERIES = [
+  {
+    id: 'right_hemi',
+    name: '右半結腸切除術',
+    en: 'Right Hemicolectomy',
+    desc: {
+      indication: '升結腸癌、盲腸癌、肝彎曲處腫瘤',
+      range: '盲腸、升結腸、肝彎曲、近端橫結腸',
+      vessels: '迴結腸動脈、右結腸動脈、中結腸動脈右支',
+      anastomosis: '迴腸與橫結腸端對端或端對側吻合',
+      complications: '吻合處滲漏、出血、腸阻塞、傷口感染、短腸症候群（罕見）',
+      postop: '術後早期下床活動，注意排氣排便恢復情形；飲食由清流質逐步進展至軟質飲食；定期追蹤腫瘤指標與大腸鏡檢查。'
+    },
+    // Coordinate system: X=left/right (neg=patient-right), Y=ant/post, Z=sup/inf (lower=inferior)
+    // colonCenter ≈ (1.9, -125.2, 966.7)
+    // Resection zone: cecum + ascending + hepatic flexure + proximal transverse
+    // Cecum/ascending: X≈-107..-50, Z≈900-960; hepatic flexure: X≈-100..54, Z≈1040-1087
+    resectionZone: { type: 'box', position: [-60, 0, 50], size: [110, 100, 160] },
+    anastomosisPos: [0, 0, 80],
+    highlightModels: ['appendix'],
+    vesselHighlight: ['sma', 'sma_vein'],
+    branchHighlight: ['ileocolic_a', 'right_colic_a', 'middle_colic_a']
+  },
+  {
+    id: 'left_hemi',
+    name: '左半結腸切除術',
+    en: 'Left Hemicolectomy',
+    desc: {
+      indication: '降結腸癌、脾彎曲處腫瘤',
+      range: '遠端橫結腸、脾彎曲、降結腸',
+      vessels: '左結腸動脈（下腸繫膜動脈分支）',
+      anastomosis: '橫結腸與乙狀結腸端對端吻合',
+      complications: '吻合處滲漏、出血、脾臟損傷、腸阻塞、傷口感染',
+      postop: '注意腹部引流管輸出量與性質；術後逐步恢復飲食；避免過度用力以防吻合處受壓；定期回診追蹤。'
+    },
+    // Descending colon: X≈70..100, Z≈900-1000; splenic flexure: X≈90..111, Z≈1040-1080
+    resectionZone: { type: 'box', position: [68, 0, 20], size: [90, 100, 160] },
+    anastomosisPos: [40, 0, -50],
+    highlightModels: [],
+    vesselHighlight: ['ima'],
+    branchHighlight: ['left_colic_a']
+  },
+  {
+    id: 'sigmoid',
+    name: '乙狀結腸切除術',
+    en: 'Sigmoid Colectomy',
+    desc: {
+      indication: '乙狀結腸癌',
+      range: '乙狀結腸',
+      vessels: '乙狀結腸動脈（下腸繫膜動脈分支）',
+      anastomosis: '降結腸與直腸上端端對端吻合',
+      complications: '吻合處滲漏、骨盆腔感染、出血、泌尿功能障礙、腸阻塞',
+      postop: '注意排便型態變化；術後可能排便次數增加，屬正常現象；保持適當水分攝取與高纖飲食；依醫囑定期追蹤。'
+    },
+    // Sigmoid: Z≈840-900, X≈10..70 (lower left colon connecting to rectum)
+    resectionZone: { type: 'box', position: [30, 10, -95], size: [80, 80, 80] },
+    anastomosisPos: [10, 10, -120],
+    highlightModels: [],
+    vesselHighlight: ['ima'],
+    branchHighlight: ['sigmoid_a']
+  },
+  {
+    id: 'lar',
+    name: '低前位切除術',
+    en: 'Low Anterior Resection (LAR)',
+    desc: {
+      indication: '中上段直腸癌（腫瘤距肛門口 > 5 公分）',
+      range: '乙狀結腸及直腸（保留肛門括約肌）',
+      vessels: '下腸繫膜動脈、上直腸動脈',
+      anastomosis: '降結腸或乙狀結腸與直腸殘端端對端吻合（常使用吻合器），可能施行暫時性迴腸造口',
+      complications: '吻合處滲漏、前乙狀結腸症候群（頻便、急便）、泌尿及性功能障礙、骨盆腔感染',
+      postop: '術後可能有頻便、急便感，多數於數月內改善；若有暫時性造口，約 2-3 個月後可考慮關閉；注意骨盆底肌訓練；定期追蹤腫瘤指標與影像檢查。'
+    },
+    // Sigmoid + upper rectum: Z≈790-900, centered on sigmoid-rectum junction
+    resectionZone: { type: 'box', position: [15, 30, -120], size: [90, 90, 130] },
+    resectionRectum: true,
+    anastomosisPos: [-3, 40, -175],
+    highlightModels: [],
+    vesselHighlight: ['ima'],
+    branchHighlight: ['sigmoid_a', 'sup_rectal_a']
+  },
+  {
+    id: 'apr',
+    name: '腹會陰聯合切除術',
+    en: 'Abdominoperineal Resection (APR)',
+    desc: {
+      indication: '低位直腸癌（腫瘤距肛門口 < 5 公分，無法保留肛門括約肌）',
+      range: '乙狀結腸、直腸及肛門（含括約肌），術後需永久性結腸造口',
+      vessels: '下腸繫膜動脈、上／中／下直腸動脈',
+      anastomosis: '無腸道吻合；於左下腹建立永久性乙狀結腸造口（人工肛門）',
+      complications: '會陰傷口癒合不良、泌尿及性功能障礙、造口相關併發症（脫垂、狹窄、旁疝氣）、骨盆腔感染',
+      postop: '學習造口照護技巧（更換造口袋、皮膚護理）；接受造口治療師指導；注意會陰傷口照護；心理調適與支持團體資源；定期追蹤。'
+    },
+    // Sigmoid + full rectum + anus: Z≈756-900
+    resectionZone: { type: 'box', position: [15, 30, -135], size: [90, 90, 170] },
+    resectionRectum: true,
+    anastomosisPos: null, // No anastomosis - permanent colostomy
+    colostomyPos: [50, 30, -50],
+    highlightModels: [],
+    vesselHighlight: ['ima'],
+    branchHighlight: ['sigmoid_a', 'sup_rectal_a', 'mid_rectal_a_r', 'inf_rectal_a']
+  }
+];
+
+// ============================================================
+// Model file definitions
+// ============================================================
+const MODEL_PATH = '../models/anatomy/';
+const MODEL_FILES = {
+  colon: { file: 'colon_FMA14543nsn.stl', color: 0xF5CBA7, opacity: 1.0, group: 'organ' },
+  rectum: { file: 'rectum_FMA14544.stl', color: 0xE8B094, opacity: 1.0, group: 'organ' },
+  appendix: { file: 'appendix_FMA14542.stl', color: 0x66BB6A, opacity: 1.0, group: 'organ' },
+  taenia: { file: 'mesocolic_taenia_FMA76891.stl', color: 0xF0D9B5, opacity: 0.5, group: 'organ' },
+  // Arteries
+  sma: { file: 'superior_mesenteric_artery_FMA14749.stl', color: 0xCC0000, opacity: 1.0, group: 'artery' },
+  ima: { file: 'inferior_mesenteric_artery_FMA14750.stl', color: 0xCC0000, opacity: 1.0, group: 'artery' },
+  aorta_asc: { file: 'ascending_aorta_FMA3736.stl', color: 0xCC0000, opacity: 0.8, group: 'artery' },
+  aorta_desc: { file: 'descending_aorta_FMA3784.stl', color: 0xCC0000, opacity: 0.8, group: 'artery' },
+  l_cia: { file: 'left_common_iliac_artery_FMA14766.stl', color: 0xCC0000, opacity: 0.8, group: 'artery' },
+  r_cia: { file: 'right_common_iliac_artery_FMA14765.stl', color: 0xCC0000, opacity: 0.8, group: 'artery' },
+  l_eia: { file: 'left_external_iliac_artery_FMA18807.stl', color: 0xCC0000, opacity: 0.7, group: 'artery' },
+  r_eia: { file: 'right_external_iliac_artery_FMA18806.stl', color: 0xCC0000, opacity: 0.7, group: 'artery' },
+  l_iia: { file: 'left_internal_iliac_artery_FMA18810.stl', color: 0xCC0000, opacity: 0.7, group: 'artery' },
+  r_iia: { file: 'right_internal_iliac_artery_FMA18809.stl', color: 0xCC0000, opacity: 0.7, group: 'artery' },
+  // Veins
+  sma_vein: { file: 'superior_mesenteric_vein_FMA14332.stl', color: 0x1565C0, opacity: 1.0, group: 'vein' },
+  l_civ: { file: 'left_common_iliac_vein_FMA21388.stl', color: 0x1565C0, opacity: 0.8, group: 'vein' },
+  r_civ: { file: 'right_common_iliac_vein_FMA21387.stl', color: 0x1565C0, opacity: 0.8, group: 'vein' },
+  l_eiv: { file: 'left_external_iliac_vein_FMA18886.stl', color: 0x1565C0, opacity: 0.7, group: 'vein' },
+  r_eiv: { file: 'right_external_iliac_vein_FMA18885.stl', color: 0x1565C0, opacity: 0.7, group: 'vein' },
+  l_iiv: { file: 'left_internal_iliac_vein_FMA18888.stl', color: 0x1565C0, opacity: 0.7, group: 'vein' },
+  r_iiv: { file: 'right_internal_iliac_vein_FMA18887.stl', color: 0x1565C0, opacity: 0.7, group: 'vein' },
+  // Bones
+  sacrum: { file: 'sacrum_FMA16202.stl', color: 0xB0BEC5, opacity: 0.25, group: 'bone' },
+  l_hip: { file: 'left_hip_bone_FMA16587.stl', color: 0xB0BEC5, opacity: 0.25, group: 'bone' },
+  r_hip: { file: 'right_hip_bone_FMA16586.stl', color: 0xB0BEC5, opacity: 0.25, group: 'bone' },
+};
+
+// ============================================================
+// Three.js setup
+// ============================================================
+const container = document.getElementById('viewer-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xECEFF1);
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
+camera.position.set(0, 50, 350);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = false;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+container.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 80;
+controls.maxDistance = 800;
+controls.target.set(0, 0, 0);
+
+// Lighting
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+scene.add(ambientLight);
+
+const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.9);
+dirLight1.position.set(100, 200, 150);
+scene.add(dirLight1);
+
+const dirLight2 = new THREE.DirectionalLight(0xffffff, 0.4);
+dirLight2.position.set(-100, 100, -100);
+scene.add(dirLight2);
+
+const dirLight3 = new THREE.DirectionalLight(0xffffff, 0.3);
+dirLight3.position.set(0, -100, 50);
+scene.add(dirLight3);
+
+// ============================================================
+// Resize handler
+// ============================================================
+function onResize() {
+  const w = container.clientWidth;
+  const h = container.clientHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+window.addEventListener('resize', onResize);
+onResize();
+
+// ============================================================
+// Load all models
+// ============================================================
+const loader = new STLLoader();
+const loadedMeshes = {};
+let totalModels = Object.keys(MODEL_FILES).length;
+let loadedCount = 0;
+const anatomyGroup = new THREE.Group();
+scene.add(anatomyGroup);
+
+// Resection overlay group
+const resectionGroup = new THREE.Group();
+scene.add(resectionGroup);
+
+// Anastomosis markers group
+const markerGroup = new THREE.Group();
+scene.add(markerGroup);
+
+// ============================================================
+// Programmatic branch vessels (not in STL files)
+// Coordinates based on actual model positions:
+//   SMA center ≈ (6.9, -133.1, 1056.5)
+//   IMA center ≈ (7.7, -135.8, 981.6)
+//   Colon: X[-107..111], Y[-189..-62], Z[846..1087]
+//   Rectum: X[-22..21], Y[-86..-25], Z[756..888]
+// ============================================================
+const branchVesselGroup = new THREE.Group();
+scene.add(branchVesselGroup);
+const branchMeshes = {};
+
+function createTubeVessel(name, points, radius, color, labelText, labelPos) {
+  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+  const tubeGeo = new THREE.TubeGeometry(curve, 20, radius, 8, false);
+  const tubeMat = new THREE.MeshPhongMaterial({
+    color: color,
+    shininess: 60,
+    specular: 0x222222,
+    opacity: 1.0,
+    transparent: false,
+  });
+  const tube = new THREE.Mesh(tubeGeo, tubeMat);
+  tube.userData = { key: name, group: 'branch_artery', baseColor: color, baseOpacity: 1.0 };
+  branchVesselGroup.add(tube);
+
+  // Add label
+  if (labelText && labelPos) {
+    const sprite = makeTextSprite(labelText, color);
+    sprite.position.set(...labelPos);
+    sprite.userData = { key: name + '_label', group: 'branch_label' };
+    branchVesselGroup.add(sprite);
+    branchMeshes[name + '_label'] = sprite;
+  }
+
+  branchMeshes[name] = tube;
+  return tube;
+}
+
+function buildBranchVessels() {
+  // === SMA branches (supply right colon) ===
+  // SMA trunk is at approx (7, -133, 1057), runs anterior
+
+  // 1. Ileocolic artery: SMA → cecum/terminal ileum (right-inferior)
+  createTubeVessel('ileocolic_a', [
+    [7, -133, 1055],     // SMA origin
+    [-15, -140, 1020],   // curves right
+    [-40, -148, 980],    // heading toward cecum
+    [-65, -155, 940],
+    [-80, -160, 910],    // near cecum at Z≈900
+  ], 1.5, 0xCC0000, '迴結腸動脈', [-50, -145, 950]);
+
+  // 2. Right colic artery: SMA → ascending colon (mid-right)
+  createTubeVessel('right_colic_a', [
+    [7, -132, 1050],
+    [-20, -138, 1030],
+    [-50, -142, 1000],
+    [-75, -145, 975],
+    [-90, -148, 955],   // ascending colon wall
+  ], 1.3, 0xCC0000, '右結腸動脈', [-60, -138, 1000]);
+
+  // 3. Middle colic artery: SMA → transverse colon (superior)
+  createTubeVessel('middle_colic_a', [
+    [7, -130, 1058],
+    [0, -125, 1065],
+    [-10, -115, 1070],
+    [-15, -100, 1072],   // heading toward transverse colon
+    [0, -85, 1070],      // transverse colon top
+    [20, -80, 1065],
+  ], 1.5, 0xCC0000, '中結腸動脈', [5, -100, 1075]);
+
+  // === IMA branches (supply left colon, sigmoid, rectum) ===
+  // IMA trunk at approx (8, -136, 982)
+
+  // 4. Left colic artery: IMA → descending colon (left-superior)
+  createTubeVessel('left_colic_a', [
+    [8, -136, 985],
+    [20, -132, 995],
+    [40, -125, 1005],
+    [60, -118, 1000],
+    [80, -112, 985],
+    [92, -108, 965],     // descending colon wall
+  ], 1.3, 0xCC0000, '左結腸動脈', [55, -115, 1005]);
+
+  // 5. Sigmoid arteries: IMA → sigmoid colon (inferior-left)
+  createTubeVessel('sigmoid_a', [
+    [8, -138, 978],
+    [15, -142, 960],
+    [25, -148, 940],
+    [35, -155, 920],
+    [40, -158, 900],
+    [35, -162, 880],     // sigmoid colon
+  ], 1.2, 0xCC0000, '乙狀結腸動脈', [30, -148, 930]);
+
+  // 6. Superior rectal artery: IMA → upper rectum (straight down)
+  createTubeVessel('sup_rectal_a', [
+    [8, -140, 972],
+    [5, -135, 945],
+    [2, -120, 920],
+    [0, -105, 895],
+    [-1, -92, 870],      // upper rectum
+    [-1, -80, 850],
+  ], 1.2, 0xCC0000, '上直腸動脈', [8, -110, 900]);
+
+  // 7. Middle rectal artery: from internal iliac → mid rectum
+  createTubeVessel('mid_rectal_a_r', [
+    [-15, -80, 845],     // right internal iliac area
+    [-12, -82, 835],
+    [-8, -83, 825],
+    [-3, -82, 815],      // mid rectum wall
+  ], 0.9, 0xCC0000, '中直腸動脈', [-10, -75, 830]);
+
+  // 8. Inferior rectal artery: from internal pudendal → low rectum/anus
+  createTubeVessel('inf_rectal_a', [
+    [-18, -78, 810],
+    [-12, -76, 790],
+    [-5, -72, 775],
+    [0, -68, 762],       // low rectum / anal canal
+  ], 0.8, 0xCC0000, '下直腸動脈', [-10, -70, 785]);
+
+  // Hide all branches initially
+  Object.values(branchMeshes).forEach(m => { m.visible = false; });
+}
+
+function updateProgress() {
+  loadedCount++;
+  const pct = Math.round((loadedCount / totalModels) * 100);
+  document.getElementById('load-progress').textContent = `${loadedCount} / ${totalModels} (${pct}%)`;
+  if (loadedCount >= totalModels) {
+    onAllLoaded();
+  }
+}
+
+function loadModel(key) {
+  const info = MODEL_FILES[key];
+  return new Promise((resolve) => {
+    loader.load(
+      MODEL_PATH + info.file,
+      (geometry) => {
+        geometry.computeVertexNormals();
+        const isTransparent = info.opacity < 1.0;
+        const material = new THREE.MeshPhongMaterial({
+          color: info.color,
+          opacity: info.opacity,
+          transparent: isTransparent,
+          side: info.group === 'bone' ? THREE.DoubleSide : THREE.FrontSide,
+          depthWrite: !isTransparent,
+          shininess: info.group === 'bone' ? 10 : 60,
+          specular: 0x222222,
+        });
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.userData = { key, group: info.group, baseColor: info.color, baseOpacity: info.opacity };
+        anatomyGroup.add(mesh);
+        loadedMeshes[key] = mesh;
+        updateProgress();
+        resolve(mesh);
+      },
+      undefined,
+      (err) => {
+        console.warn(`Failed to load ${info.file}:`, err);
+        updateProgress();
+        resolve(null);
+      }
+    );
+  });
+}
+
+// Start loading all models
+const loadPromises = Object.keys(MODEL_FILES).map(k => loadModel(k));
+
+function onAllLoaded() {
+  // Center the scene on the colon
+  const colonMesh = loadedMeshes['colon'];
+  if (colonMesh) {
+    const box = new THREE.Box3().setFromObject(colonMesh);
+    const center = new THREE.Vector3();
+    box.getCenter(center);
+    controls.target.copy(center);
+    camera.position.set(center.x, center.y + 50, center.z + 300);
+    controls.update();
+
+    // Store the center for resection zone positioning
+    anatomyGroup.userData.colonCenter = center;
+    anatomyGroup.userData.colonBox = box;
+  }
+
+  // Build programmatic branch vessels after models are loaded
+  buildBranchVessels();
+
+  const loadingEl = document.getElementById('loading');
+  loadingEl.classList.add('hidden');
+  setTimeout(() => { loadingEl.style.display = 'none'; }, 500);
+
+  // Export debug data to window for inspection
+  window._debug = { loadedMeshes, branchMeshes, scene, camera, controls, anatomyGroup, resectionGroup, branchVesselGroup, THREE };
+
+  // Auto-select the first surgery
+  selectSurgery(0);
+}
+
+// ============================================================
+// Resection zone visualization
+// ============================================================
+let currentResectionMeshes = [];
+let currentMarkerMeshes = [];
+
+function clearResectionZones() {
+  currentResectionMeshes.forEach(m => {
+    resectionGroup.remove(m);
+    m.geometry.dispose();
+    m.material.dispose();
+  });
+  currentResectionMeshes = [];
+
+  currentMarkerMeshes.forEach(m => {
+    markerGroup.remove(m);
+    if (m.geometry) m.geometry.dispose();
+    if (m.material) m.material.dispose();
+  });
+  currentMarkerMeshes = [];
+}
+
+function createResectionZone(surgery) {
+  clearResectionZones();
+
+  const colonMesh = loadedMeshes['colon'];
+  if (!colonMesh) return;
+
+  const colonBox = new THREE.Box3().setFromObject(colonMesh);
+  const colonCenter = new THREE.Vector3();
+  colonBox.getCenter(colonCenter);
+  const colonSize = new THREE.Vector3();
+  colonBox.getSize(colonSize);
+
+  // Create the resection highlight box
+  const zone = surgery.resectionZone;
+  if (zone) {
+    const geo = new THREE.BoxGeometry(zone.size[0], zone.size[1], zone.size[2]);
+    const mat = new THREE.MeshPhongMaterial({
+      color: 0xE53935,
+      opacity: 0.3,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    // Position relative to colon center
+    mesh.position.set(
+      colonCenter.x + zone.position[0],
+      colonCenter.y + zone.position[1],
+      colonCenter.z + zone.position[2]
+    );
+    resectionGroup.add(mesh);
+    currentResectionMeshes.push(mesh);
+
+    // Add wireframe outline
+    const wireGeo = new THREE.EdgesGeometry(geo);
+    const wireMat = new THREE.LineBasicMaterial({ color: 0xE53935, opacity: 0.6, transparent: true });
+    const wireframe = new THREE.LineSegments(wireGeo, wireMat);
+    wireframe.position.copy(mesh.position);
+    resectionGroup.add(wireframe);
+    currentResectionMeshes.push(wireframe);
+  }
+
+  // If rectum is also resected, highlight it
+  if (surgery.resectionRectum && loadedMeshes['rectum']) {
+    const rectumMesh = loadedMeshes['rectum'];
+    // Create a clone with red transparent material overlaying the rectum
+    const rectumGeo = rectumMesh.geometry.clone();
+    const rectumMat = new THREE.MeshPhongMaterial({
+      color: 0xE53935,
+      opacity: 0.45,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const overlay = new THREE.Mesh(rectumGeo, rectumMat);
+    overlay.position.copy(rectumMesh.position);
+    overlay.rotation.copy(rectumMesh.rotation);
+    overlay.scale.copy(rectumMesh.scale);
+    resectionGroup.add(overlay);
+    currentResectionMeshes.push(overlay);
+  }
+
+  // Anastomosis marker (green ring)
+  if (surgery.anastomosisPos) {
+    const ringGeo = new THREE.TorusGeometry(8, 2, 16, 32);
+    const ringMat = new THREE.MeshPhongMaterial({
+      color: 0x00897B,
+      emissive: 0x004D40,
+      emissiveIntensity: 0.3,
+      opacity: 0.9,
+      transparent: true,
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.set(
+      colonCenter.x + surgery.anastomosisPos[0],
+      colonCenter.y + surgery.anastomosisPos[1],
+      colonCenter.z + surgery.anastomosisPos[2]
+    );
+    // Orient the ring to face roughly camera direction
+    ring.rotation.x = Math.PI / 2;
+    markerGroup.add(ring);
+    currentMarkerMeshes.push(ring);
+
+    // Add a small label sprite
+    const labelSprite = makeTextSprite('吻合處', 0x00897B);
+    labelSprite.position.set(
+      ring.position.x,
+      ring.position.y + 14,
+      ring.position.z
+    );
+    markerGroup.add(labelSprite);
+    currentMarkerMeshes.push(labelSprite);
+  }
+
+  // Colostomy marker for APR
+  if (surgery.colostomyPos) {
+    const stomaGeo = new THREE.CylinderGeometry(6, 6, 4, 32);
+    const stomaMat = new THREE.MeshPhongMaterial({
+      color: 0xFF6F00,
+      emissive: 0xE65100,
+      emissiveIntensity: 0.2,
+      opacity: 0.85,
+      transparent: true,
+    });
+    const stoma = new THREE.Mesh(stomaGeo, stomaMat);
+    stoma.position.set(
+      colonCenter.x + surgery.colostomyPos[0],
+      colonCenter.y + surgery.colostomyPos[1],
+      colonCenter.z + surgery.colostomyPos[2]
+    );
+    markerGroup.add(stoma);
+    currentMarkerMeshes.push(stoma);
+
+    const stomaLabel = makeTextSprite('永久性造口', 0xFF6F00);
+    stomaLabel.position.set(
+      stoma.position.x,
+      stoma.position.y + 14,
+      stoma.position.z
+    );
+    markerGroup.add(stomaLabel);
+    currentMarkerMeshes.push(stomaLabel);
+  }
+
+  // Highlight relevant vessels (STL trunks + programmatic branches)
+  highlightVessels(surgery.vesselHighlight || [], surgery.branchHighlight || []);
+}
+
+function highlightVessels(vesselKeys, branchKeys) {
+  // Reset all STL vessel opacities to defaults
+  Object.entries(loadedMeshes).forEach(([key, mesh]) => {
+    if (mesh && (mesh.userData.group === 'artery' || mesh.userData.group === 'vein')) {
+      const info = MODEL_FILES[key];
+      mesh.material.opacity = info.opacity;
+      mesh.material.emissive = new THREE.Color(0x000000);
+      mesh.material.emissiveIntensity = 0;
+    }
+  });
+
+  // Highlight specific STL vessels
+  vesselKeys.forEach(k => {
+    const mesh = loadedMeshes[k];
+    if (mesh) {
+      mesh.material.opacity = 1.0;
+      mesh.material.emissive = new THREE.Color(mesh.userData.baseColor);
+      mesh.material.emissiveIntensity = 0.3;
+    }
+  });
+
+  // Hide all branch vessels first
+  Object.values(branchMeshes).forEach(m => { m.visible = false; });
+
+  // Show and highlight relevant branch vessels
+  if (branchKeys) {
+    branchKeys.forEach(k => {
+      const tube = branchMeshes[k];
+      if (tube) {
+        tube.visible = true;
+        if (tube.material) {
+          tube.material.emissive = new THREE.Color(0xCC0000);
+          tube.material.emissiveIntensity = 0.4;
+        }
+      }
+      // Also show the label
+      const label = branchMeshes[k + '_label'];
+      if (label) label.visible = true;
+    });
+  }
+}
+
+// ============================================================
+// Text sprites for labels
+// ============================================================
+function makeTextSprite(text, color) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = 256;
+  canvas.height = 64;
+  ctx.clearRect(0, 0, 256, 64);
+
+  ctx.font = 'bold 28px Microsoft JhengHei, PingFang TC, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Background pill
+  const textWidth = ctx.measureText(text).width;
+  const padding = 16;
+  const bgWidth = textWidth + padding * 2;
+  const bgHeight = 40;
+  const x = 128;
+  const y = 32;
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.beginPath();
+  ctx.roundRect(x - bgWidth / 2, y - bgHeight / 2, bgWidth, bgHeight, 8);
+  ctx.fill();
+
+  ctx.strokeStyle = `#${color.toString(16).padStart(6, '0')}`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(x - bgWidth / 2, y - bgHeight / 2, bgWidth, bgHeight, 8);
+  ctx.stroke();
+
+  const hexStr = '#' + color.toString(16).padStart(6, '0');
+  ctx.fillStyle = hexStr;
+  ctx.fillText(text, x, y);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  const spriteMat = new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    depthWrite: false,
+    sizeAttenuation: true,
+  });
+  const sprite = new THREE.Sprite(spriteMat);
+  sprite.scale.set(40, 10, 1);
+  return sprite;
+}
+
+// ============================================================
+// Surgery selection and UI
+// ============================================================
+let currentSurgeryIndex = -1;
+
+function renderSurgeryList() {
+  const listEl = document.getElementById('surgery-list');
+  listEl.innerHTML = '';
+  SURGERIES.forEach((s, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'surgery-btn';
+    btn.innerHTML = `${s.name}<br><span class="en">${s.en}</span>`;
+    btn.addEventListener('click', () => selectSurgery(i));
+    listEl.appendChild(btn);
+  });
+}
+
+function selectSurgery(index) {
+  currentSurgeryIndex = index;
+  const surgery = SURGERIES[index];
+
+  // Update button styles
+  const buttons = document.querySelectorAll('.surgery-btn');
+  buttons.forEach((btn, i) => btn.classList.toggle('active', i === index));
+
+  // Update description panel
+  renderDescription(surgery);
+
+  // Update 3D scene
+  createResectionZone(surgery);
+
+  // Handle appendix visibility (highlight for right hemicolectomy)
+  if (loadedMeshes['appendix']) {
+    const appendixInResection = surgery.highlightModels && surgery.highlightModels.includes('appendix');
+    if (appendixInResection) {
+      loadedMeshes['appendix'].material.color.setHex(0xE53935);
+      loadedMeshes['appendix'].material.opacity = 0.6;
+      loadedMeshes['appendix'].material.transparent = true;
+    } else {
+      loadedMeshes['appendix'].material.color.setHex(MODEL_FILES.appendix.color);
+      loadedMeshes['appendix'].material.opacity = MODEL_FILES.appendix.opacity;
+      loadedMeshes['appendix'].material.transparent = false;
+    }
+  }
+}
+
+function renderDescription(surgery) {
+  const panel = document.getElementById('desc-panel');
+  const d = surgery.desc;
+  panel.innerHTML = `
+    <h3>${surgery.name}</h3>
+    <div class="desc-section"><span class="label">適應症：</span><span class="value">${d.indication}</span></div>
+    <div class="desc-section"><span class="label">切除範圍：</span><span class="value">${d.range}</span></div>
+    <div class="desc-section"><span class="label">重要血管：</span><span class="value">${d.vessels}</span></div>
+    <div class="desc-section"><span class="label">吻合方式：</span><span class="value anastomosis-label">${d.anastomosis}</span></div>
+    <div class="desc-section"><span class="label">可能併發症：</span><span class="value complications">${d.complications}</span></div>
+    <div class="desc-section"><span class="label">術後注意事項：</span><span class="value notes">${d.postop}</span></div>
+  `;
+}
+
+// ============================================================
+// Animation loop
+// ============================================================
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+
+  // Pulsing animation for resection zones
+  const time = Date.now() * 0.001;
+  currentResectionMeshes.forEach(m => {
+    if (m.material && m.material.opacity !== undefined && m.type === 'Mesh') {
+      // Pulse opacity between 0.15 and 0.4
+      m.material.opacity = 0.25 + 0.12 * Math.sin(time * 2.5);
+    }
+  });
+
+  // Rotate anastomosis ring gently
+  currentMarkerMeshes.forEach(m => {
+    if (m.type === 'Mesh' && m.geometry.type === 'TorusGeometry') {
+      m.rotation.z = time * 0.5;
+    }
+  });
+
+  renderer.render(scene, camera);
+}
+
+// ============================================================
+// Initialize
+// ============================================================
+renderSurgeryList();
+animate();
+
+</script>
+</body>
+</html>
